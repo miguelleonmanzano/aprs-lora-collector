@@ -1237,6 +1237,14 @@ def api_graph(rng, callsign=None):
         else:
             n['role'] = 'station'
         n['tracker'] = is_tracker(c, n['role'])
+
+    # Fixed beacons with a tracker-style SSID (0-10) are neither trackers nor
+    # digis: keep them off the map entirely (they stay in the DB and stats).
+    hidden = {c for c, n in nodes.items()
+              if n['role'] == 'station' and not n['tracker']
+              and ssid_num(c) is not None and 0 <= ssid_num(c) <= 10}
+    for c in hidden:
+        del nodes[c]
     links = [e for e in edges.values() if e['a'] in nodes and e['b'] in nodes]
     return {'range': rng, 'since': since, 'now': now, 'earliest': earliest,
             'db_bytes': db_file_bytes(), 'nodes': list(nodes.values()),
