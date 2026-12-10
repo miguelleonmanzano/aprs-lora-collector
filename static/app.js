@@ -62,7 +62,7 @@
     return 5 + Math.min(8, Math.log2(1 + count) * 2);
   }
 
-  // trackers (SSID -1..-9): same visual weight as stations, but an arrow
+  // trackers (SSID 0-9 + observed movement): same visual weight as stations, but an arrow
   // (movement symbol) instead of a circle
   var TRACKER_SCALE = 2.3;   // tracker star noticeably larger than a station dot
   function trackerSize(r) { return Math.round(r * 2 * TRACKER_SCALE); }
@@ -360,12 +360,10 @@
     if (back) back.addEventListener('click', function () { trackerFocus = null; applyTrackerFocus(); });
   }
 
-  function isSmallStation(callsign, role) {
+  // tracker = SSID 0-9 with observed position variation (flag from the backend)
+  function isSmallStation(node, role) {
     if (role === 'digi' || role === 'rx') return false;
-    var m = String(callsign || '').match(/-(\d+)$/);
-    if (!m) return false;
-    var n = parseInt(m[1], 10);
-    return n >= 1 && n <= 9;
+    return !!(node && node.tracker);
   }
 
   function $(s) { return document.querySelector(s); }
@@ -551,7 +549,7 @@
       var nd = nodeMap.get(call) || nodes.get(call) || { callsign: call };
       var role = roleOf(call, nodeMap.has(call) ? nodeMap : nodes);
       var isRx = role === 'rx';
-      var small = isSmallStation(call, role);
+      var small = isSmallStation(nd, role);
       var color = colorFor(role);
       var r = nodeRadius(nd.count || 1);
       var sm = small
@@ -585,7 +583,7 @@
     var isRx = role === 'rx';
     var ts = n.last_ts ? new Date(n.last_ts * 1000).toLocaleString() : '';
     var title = n.name || n.callsign;
-    var tag = isRx ? ' <span class="tag rx">SDR</span>' : (role === 'digi' ? ' <span class="tag">digi</span>' : (isSmallStation(call, role) ? ' <span class="tag tracker">tracker</span>' : ''));
+    var tag = isRx ? ' <span class="tag rx">SDR</span>' : (role === 'digi' ? ' <span class="tag">digi</span>' : (isSmallStation(n, role) ? ' <span class="tag tracker">tracker</span>' : ''));
     var btn = isRx ? '' : '<button class="track-btn" data-call="' + esc(call) + '">' +
       (tracks.has(call) ? 'Ocultar ruta' : 'Ver ruta') + '</button>';
     return '<b>' + esc(title) + '</b>' + tag + '<br>' +
@@ -754,7 +752,7 @@
       // in the 24h view every node in the tracker list is a tracker, even if it
       // also digipeats (the graph may tag it as digi), so draw it as a star
       var trackerLook = trackers24On && trackerSet.has(n.callsign) && !isRx;
-      var small = trackerLook || isSmallStation(n.callsign, role);
+      var small = trackerLook || isSmallStation(n, role);
       var color = (trackers24On && small && !isRx) ? trailColor(n.callsign) : colorFor(role);
       var r = nodeRadius(n.count || 1);
       var m = markers.get(n.callsign);
@@ -1604,7 +1602,7 @@
 
   // ---------- recent frames panel ----------
   // a frame that belongs in the "tracker 24 h" panel: sent by a tracker
-  // (SSID -1..-9, filtered by the backend) and carrying a position
+  // (SSID 0-9 + observed movement, filtered by the backend) and carrying a position
   function frameIsTrackerPos(f) {
     return !!(f && f.lat != null && f.lon != null && trackerSet.has(f.source));
   }

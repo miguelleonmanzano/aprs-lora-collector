@@ -314,6 +314,41 @@ def _ssid(cs):
     return cs.rsplit('-', 1)[1] if '-' in cs else ''
 
 
+def ssid_num(cs):
+    m = re.search(r'-(\d+)$', cs or '')
+    return int(m.group(1)) if m else None
+
+
+_moved_cache = {'at': 0.0, 'set': set()}
+
+
+def moved_calls():
+    """Callsigns with observed position variation: more than one distinct
+    position (~1 m precision) anywhere in the retained history."""
+    now = time.time()
+    if _moved_cache['at'] and now - _moved_cache['at'] < 60:
+        return _moved_cache['set']
+    with db_lock:
+        rows = db.execute(
+            "SELECT source FROM frames "
+            "WHERE lat IS NOT NULL AND lon IS NOT NULL AND source IS NOT NULL "
+            "GROUP BY source "
+            "HAVING COUNT(DISTINCT ROUND(lat,5) || ',' || ROUND(lon,5)) > 1").fetchall()
+    s = {r['source'] for r in rows}
+    _moved_cache['at'] = now
+    _moved_cache['set'] = s
+    return s
+
+
+def is_tracker(cs, role=None):
+    """Tracker = SSID 0-9 AND observed position variation (even a tiny one).
+    A fixed beacon with a tracker-style SSID is just a station; digis/rx never."""
+    if role in ('digi', 'rx'):
+        return False
+    n = ssid_num(cs)
+    return n is not None and 0 <= n <= 9 and cs in moved_calls()
+
+
 def _norm_comment(c):
     return re.sub(r'[^a-z0-9 ]', '', str(c or '').lower()).strip()
 
@@ -1213,6 +1248,7 @@ def api_graph(rng, callsign=None):
             n['role'] = 'digi'
         else:
             n['role'] = 'station'
+        n['tracker'] = is_tracker(c, n['role'])
     links = [e for e in edges.values() if e['a'] in nodes and e['b'] in nodes]
     return {'range': rng, 'since': since, 'now': now, 'earliest': earliest,
             'db_bytes': db_file_bytes(), 'nodes': list(nodes.values()),
@@ -1407,15 +1443,15 @@ def api_stats():
 
 
 def api_trackers():
-    """Tracker callsigns (SSID -1..-9) that sent a position in the last 24 hours.
+    """Tracker callsigns (SSID 0-9) with observed movement, active in last 24 h.
 
-    A tracker is defined by its SSID (-1..-9) plus emitting position frames; the
-    APRS symbol is NOT a discriminator, because the LoRa firmware here defaults
-    to the digi symbol '#' (overlay 'L') for trackers too (e.g. EA5RCI-4).
-    Digis/iGates also use SSIDs in that range, so skip nodes that behave as such
-    (see _looks_like_digi). A tracker that merely repeats the odd packet stays.
-    Movement is not required: the frontend shows a single last position for
-    trackers that barely moved.
+    A tracker needs BOTH a tracker-style SSID (0-9) and observed position
+    variation (even a tiny one) in the retained history: a fixed beacon using
+    such an SSID is just a station. The APRS symbol is NOT a discriminator,
+    because the LoRa firmware here defaults to the digi symbol '#' (overlay
+    'L') for trackers too (e.g. EA5RCI-4). Digis/iGates also use SSIDs in that
+    range, so skip nodes that behave as such (see _looks_like_digi). A tracker
+    that merely repeats the odd packet stays.
     """
     now = int(time.time())
     if now - _trackers_cache['at'] < 60:
@@ -1433,8 +1469,8 @@ def api_trackers():
             if h != r['source']:
                 relayed[h] = relayed.get(h, 0) + 1
         cs = r['source']
-        m = re.search(r'-(\d+)$', cs or '')
-        if not m or not (1 <= int(m.group(1)) <= 9):
+        n = ssid_num(cs)
+        if n is None or not (0 <= n <= 9):
             continue
         by_src.setdefault(cs, []).append(r)
     out = []
@@ -1453,8 +1489,8 @@ def api_trackers():
                 continue
             uniq.append(p)
         uniq = _drop_teleports(uniq)
-        if not uniq:
-            continue
+        if not uniq or cs not in moved_calls():
+            continue   # no observed position variation: not a tracker
         out.append(cs)
     out.sort()
     _trackers_cache.update(at=now, data=out)
@@ -1523,6 +1559,7 @@ def api_station(callsign, rng=None):
     return {'callsign': cs, 'now': now, 'range': rng, 'since': since,
             'first_ts': agg['first_ts'], 'last_ts': agg['last_ts'], 'frames': nframes,
             'lat': lat, 'lon': lon, 'symbol': symbol, 'comment': comment,
+            'tracker': is_tracker(cs),
             'n_contacts': len(contacts),
             'contacts': [{'callsign': c, 'count': n} for c, n in top_contacts],
             'types': [{'type': r['ptype'] or '?', 'count': r['c']} for r in types],
