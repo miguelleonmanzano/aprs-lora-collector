@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: CC-BY-NC-4.0
+// Copyright (c) 2026 miguelleonmanzano — APRS LoRa Collector
+// CC BY-NC 4.0: non-commercial use only; attribution required. See LICENSE.
 (function () {
   'use strict';
 

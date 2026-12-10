@@ -9,7 +9,7 @@ Un único script Python (solo biblioteca estándar, **sin dependencias pip**) qu
 - Sirve una **web app** con mapa Leaflet, feed de paquetes en vivo (SSE), tracks por estación, estadísticas y grafo de red.
 - Gestiona el SDR de forma cooperativa: solo decodifica cuando el perfil activo es el de LoRa APRS; si otro cliente usa otro perfil, deja el demodulador en idle y **re-sintoniza automáticamente** cuando el SDR queda libre.
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue) ![License](https://img.shields.io/badge/License-MIT-green) ![Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.9%2B-blue) ![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey) ![Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
 
 ## Características
 
@@ -120,4 +120,12 @@ corrección detalladas en [`patches/README.md`](patches/README.md).
 
 ## Licencia
 
-[MIT](LICENSE) © 2026 miguelleonmanzano
+**[CC BY-NC 4.0](LICENSE)** — Creative Commons Attribution-NonCommercial 4.0 International
+© 2026 miguelleonmanzano
+
+- ✅ Uso, copia, modificación y redistribución permitidos **solo sin fines comerciales**
+- 📛 **Atribución obligatoria**: nombra al autor (**miguelleonmanzano**), enlaza la licencia y el [repositorio original](https://github.com/miguelleonmanzano/aprs-lora-collector), e indica si hiciste cambios
+- 🚫 Uso comercial prohibido sin permiso expreso del autor (contacto vía GitHub)
+- ⚠️ Sin garantía de ningún tipo
+
+Texto legal completo en [LICENSE](LICENSE) · <https://creativecommons.org/licenses/by-nc/4.0/>

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# Copyright (c) 2026 miguelleonmanzano — APRS LoRa Collector
+# Licencia CC BY-NC 4.0: uso NO comercial; atribución obligatoria al autor.
+# https://github.com/miguelleonmanzano/aprs-lora-collector · ver LICENSE
+#
 # APRS LoRa realtime map + collector.
 # - Keeps a persistent OpenWebRX+ WebSocket client. While the SDR is on our LoRa APRS
 #   profile it decodes continuously (even if other clients watch the same APRS screen);
