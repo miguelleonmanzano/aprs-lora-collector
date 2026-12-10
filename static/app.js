@@ -4,8 +4,10 @@
 (function () {
   'use strict';
 
+  var CFG = window.APRS_CONFIG || {};
   var map = L.map('map', { zoomControl: true, preferCanvas: false })
-    .setView([38.99, -1.85], 9);
+    .setView([CFG.rxLat != null ? CFG.rxLat : 38.99,
+              CFG.rxLon != null ? CFG.rxLon : -1.85], 9);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap'

@@ -34,7 +34,9 @@ WEB_PORT      = int(os.environ.get('WEB_PORT', '8090'))
 OWRX_HOST     = os.environ.get('OWRX_HOST', '127.0.0.1')
 OWRX_PORT     = int(os.environ.get('OWRX_PORT', '8073'))
 OWRX_PATH     = os.environ.get('OWRX_PATH', '/ws/')
-PROFILE       = os.environ.get('OWRX_PROFILE', 'rtlsdr|f84c8318-cf42-410c-8086-cae1d42728df')
+PROFILE       = os.environ.get('OWRX_PROFILE', '')   # empty -> auto-detect by name
+SITE_TITLE    = os.environ.get('SITE_TITLE', 'SDR APRS LoRa')
+OWRX_SETTINGS = os.environ.get('OWRX_SETTINGS', '/var/lib/openwebrx/settings.json')
 OFFSET_FREQ   = int(os.environ.get('OWRX_OFFSET', '0'))
 PRIMARY_MOD   = os.environ.get('OWRX_PRIMARY', 'empty')
 SECONDARY_MOD = os.environ.get('OWRX_SECONDARY', 'lora-aprs')
@@ -48,6 +50,44 @@ OWRX_METRICS  = os.environ.get('OWRX_METRICS', 'http://%s:%d/metrics.json' % (OW
 SDR_POLL_SEC  = float(os.environ.get('APRS_SDR_POLL_SEC', '2'))
 SDR_SELECT_COOLDOWN = float(os.environ.get('APRS_SDR_SELECT_COOLDOWN', '5'))
 RECLAIM_WARN_SEC  = float(os.environ.get('APRS_RECLAIM_WARN_SEC', '12'))
+def detect_profile():
+    """(sdr_key, profile_id) of the first profile named *LoRa*APRS* in settings.json."""
+    try:
+        with open(OWRX_SETTINGS, encoding='utf-8') as f:
+            s = json.load(f)
+    except Exception:
+        return None, ''
+    found = []
+
+    def walk(key, profiles):
+        if isinstance(profiles, dict):
+            it = profiles.items()
+        elif isinstance(profiles, list):
+            it = [(p.get('id'), p) for p in profiles if isinstance(p, dict)]
+        else:
+            return
+        for pid, p in it:
+            if isinstance(p, dict) and pid:
+                name = (p.get('name') or '').lower()
+                if 'lora' in name and 'aprs' in name:
+                    found.append((key, pid))
+
+    sdrs = s.get('sdrs', {})
+    if isinstance(sdrs, dict):
+        for key, v in sdrs.items():
+            if isinstance(v, dict):
+                walk(key, v.get('profiles'))
+    elif isinstance(sdrs, list):
+        for v in sdrs:
+            if isinstance(v, dict):
+                walk(v.get('key') or 'rtlsdr', v.get('profiles'))
+    return found[0] if found else (None, '')
+
+
+if not PROFILE:
+    _sdr_key, _pid = detect_profile()
+    if _pid:
+        PROFILE = '%s|%s' % (_sdr_key, _pid)
 PROFILE_ID    = PROFILE.split('|', 1)[1] if '|' in PROFILE else PROFILE
 LORA_DSP_PARAMS = {'offset_freq': OFFSET_FREQ, 'mod': PRIMARY_MOD, 'squelch_level': -150,
                    'secondary_mod': SECONDARY_MOD, 'secondary_offset_freq': OFFSET_FREQ}
@@ -85,7 +125,6 @@ def log(*a):
 
 # Receiver preset names (OpenWebRX "receiver" profiles), resolved from settings.json
 # so the UI can show which preset occupies the SDR instead of the APRS frequency.
-OWRX_SETTINGS = os.environ.get('OWRX_SETTINGS', '/var/lib/openwebrx/settings.json')
 _profile_names = {'at': 0.0, 'map': {}}
 
 
@@ -968,6 +1007,8 @@ def supervisor_tick(users):
         return
     # On a different preset (or unknown): retune to LoRa APRS and keep retrying
     # until the profile actually switches back (a single selectprofile may not stick).
+    if not PROFILE_ID:
+        return          # no profile configured: nothing to retune to
     ensure_dsp_idle()
     now = time.time()
     if reclaim_since == 0.0:
@@ -1510,6 +1551,20 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    def _serve_index(self):
+        # inject site branding + receiver anchor so any deployment gets its own
+        # title, info text and initial map centre without editing static files
+        try:
+            with open(os.path.join(STATIC_DIR, 'index.html'), encoding='utf-8') as f:
+                html = f.read()
+        except Exception:
+            return self._send(500, {'error': 'read error'})
+        html = (html.replace('__SITE_TITLE__', SITE_TITLE)
+                    .replace('__RX_LABEL__', RX_LABEL)
+                    .replace('__RX_LAT__', repr(RX_LAT))
+                    .replace('__RX_LON__', repr(RX_LON)))
+        return self._send(200, html, 'text/html; charset=utf-8')
+
     def _serve_file(self, fp, ctype=None):
         if not os.path.isfile(fp):
             return self._send(404, {'error': 'not found'})
@@ -1574,7 +1629,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path
         if p in ('/', '/index.html'):
-            return self._serve_file(os.path.join(STATIC_DIR, 'index.html'))
+            return self._serve_index()
         if p.startswith('/static/'):
             fp = os.path.normpath(os.path.join(STATIC_DIR, p[len('/static/'):]))
             if not fp.startswith(STATIC_DIR):
@@ -1661,6 +1716,7 @@ def clean_implausible():
 
 def main():
     init_db()
+    log('APRS profile:', PROFILE or 'NOT SET — set OWRX_PROFILE (sdr_key|profile_id)')
     try:
         prune_db()
     except Exception as e:

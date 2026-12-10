@@ -83,25 +83,40 @@ De la instancia en producción (red LoRa APRS de Albacete, datos reales en vivo)
 - OpenWebRX+ con un dongle RTL-SDR y el modo secundario `lora-aprs` (paquete `dxlaprs-lora`)
 - Navegador con acceso a internet para los tiles del mapa (Leaflet se sirve en local)
 
-## Instalación
+## Instalación (monta tu propia red)
 
 ```bash
-# 1. Copiar el proyecto
-sudo mkdir -p /opt/aprs-web
-sudo cp -r . /opt/aprs-web/
-
-# 2. Ajustar setup.sh a tu usuario y rutas (por defecto: usuario MAIK76,
-#    app en /opt/aprs-web, datos en /var/lib/aprs-web) y ejecutar:
-sudo bash setup.sh
+git clone https://github.com/miguelleonmanzano/aprs-lora-collector.git
+cd aprs-lora-collector
+sudo bash setup.sh                          # instala /opt/aprs-web + servicio systemd
+sudo nano /var/lib/aprs-web/aprs-web.env    # tu QTH, indicativo, título…
+sudo systemctl restart aprs-web
 ```
 
-`setup.sh` descarga Leaflet a `static/vendor/` (offline-friendly), compueba el
-script, instala el servicio systemd `aprs-web.service` y lo arranca.
+Abre `http://<tu-host>:8090/`. La base de datos se crea sola en
+`/var/lib/aprs-web/aprs.db`. `setup.sh` detecta el usuario que lo ejecuta (o
+`APRS_USER`),.bundlea Leaflet en local y genera el servicio desde la plantilla
+`aprs-web.service`. El archivo de entorno **solo se crea la primera vez**: tus
+ajustes sobreviven a reinstalaciones.
 
-O manualmente:
+Lo esencial que debes poner en `aprs-web.env`:
+
+- `RX_LAT`, `RX_LON`, `RX_LABEL` — tu QTH e indicativo (ancla del mapa, filtros
+  de distancia y branding). Los defaults del código son el sitio del autor.
+- `SITE_TITLE` — título de la web (p.ej. `SDR APRS LoRa MI CIUDAD`).
+- `OWRX_PROFILE` — **solo si hace falta**: el perfil se autodetecta por nombre
+  (contiene "LoRa" y "APRS"). Si el tuyo se llama de otra forma, pon
+  `sdr_key|profile_id`; los ids están en `/var/lib/openwebrx/settings.json`:
+
+  ```bash
+  jq -r '.sdrs[] | (.profiles | if type=="object" then .[] else .[] end) | "\(.id)  \(.name)"' \
+      /var/lib/openwebrx/settings.json
+  ```
+
+O manualmente, sin systemd:
 
 ```bash
-OWRX_PROFILE='rtlsdr|<id-de-tu-perfil>' python3 app.py
+RX_LAT=40.4168 RX_LON=-3.7038 RX_LABEL='XX0XXX · MiCiudad' python3 app.py
 # web en http://0.0.0.0:8090/
 ```
 
@@ -120,7 +135,9 @@ corrección detalladas en [`patches/README.md`](patches/README.md).
 | `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / `8090` | Bind del servidor web |
 | `OWRX_HOST` / `OWRX_PORT` | `127.0.0.1` / `8073` | OpenWebRX+ |
 | `OWRX_PATH` | `/ws/` | Ruta del WebSocket |
-| `OWRX_PROFILE` | `rtlsdr\|f84c8318-…` | **Perfil LoRa APRS de tu OpenWebRX** (`sdr\|profile_id`) |
+| `OWRX_PROFILE` | auto (por nombre) | Perfil LoRa APRS (`sdr\|profile_id`); se autodetecta si el nombre contiene "LoRa" y "APRS" |
+| `OWRX_SETTINGS` | `/var/lib/openwebrx/settings.json` | Para autodetectar el perfil y los nombres de presets |
+| `SITE_TITLE` | `SDR APRS LoRa` | Título de la web y de la pestaña del navegador |
 | `OWRX_SETTINGS` | `/var/lib/openwebrx/settings.json` | Para resolver nombres de presets en la UI |
 | `OWRX_OFFSET` | `0` | Offset de frecuencia del demodulador |
 | `RX_ID` / `RX_LABEL` | `SDR` / `EA5KGJ · Albacete` | Identidad del receptor en el mapa/grafo |
@@ -132,9 +149,9 @@ corrección detalladas en [`patches/README.md`](patches/README.md).
 | `APRS_SDR_POLL_SEC` | `2` | Periodo de sondeo de `/metrics.json` |
 | `APRS_CORRECT_*` | ver `patches/README.md` | Parámetros del corrector de CRC |
 
-> ⚠️ Los valores por defecto de `OWRX_PROFILE`, `RX_*` corresponden a la
-> instalación original (Albacete, EA5KGJ). **Ajusta el perfil a tu OpenWebRX y
-> tu QTH** antes de desplegar.
+> ⚠️ Los valores por defecto de `RX_*` corresponden a la instalación original
+> (Albacete, EA5KGJ). **Pon tu QTH e indicativo** en `aprs-web.env` antes de
+> desplegar; el perfil LoRa APRS se autodetecta por nombre.
 
 ## API
 

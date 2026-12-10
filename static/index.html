@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SDR APRS LoRa ALBACETE CENTRO</title>
+<title>__SITE_TITLE__</title>
 <link rel="stylesheet" href="static/vendor/leaflet.css">
 <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
 <div id="app">
   <header id="topbar">
-    <div class="brand">SDR APRS LoRa ALBACETE CENTRO <span class="sub">red en tiempo real</span></div>
+    <div class="brand">__SITE_TITLE__ <span class="sub">red en tiempo real</span></div>
     <button id="btn-info" class="info-btn" title="Información" aria-label="Información">i</button>
     <button id="btn-stats" class="info-btn" title="Estadísticas" aria-label="Estadísticas">📊</button>
     <button id="btn-panel" class="info-btn" title="Panel de tramas recientes" aria-label="Panel de tramas">📋</button>
@@ -53,7 +53,7 @@
             <button id="btn-info-close" class="info-close">Cerrar</button>
           </div>
           <div class="info-body">
-            <p><b>SDR APRS LoRa ALBACETE CENTRO</b> — red APRS LoRa en tiempo real recibida por EA5KGJ (Albacete) vía OpenWebRX+ (433,775 MHz). Las tramas se guardan en una BD local.</p>
+            <p><b>__SITE_TITLE__</b> — red APRS LoRa en tiempo real recibida por __RX_LABEL__ vía OpenWebRX+ (433,775 MHz). Las tramas se guardan en una BD local.</p>
             <ul>
               <li><b>Rangos</b>: En vivo / 15 min / Hora / 6 h / 12 h / Día / Semana / Mes / Total. «En vivo» muestra la última trama; los rangos históricos, toda la red de ese periodo. Al cambiar de rango se cierra el panel de estadísticas.</li>
               <li><b>Buscar indicativo</b>: desplegable de autocompletado. Al elegir una estación, el mapa muestra su red de contactos (etiquetas siempre visibles) y el panel derecho su ficha: primera/última vez, estado y estadísticas del rango activo. El buscador, el botón de rango y «✕ Borrar filtro» parpadean mientras el filtro está activo; tu zoom y paneo se mantienen.</li>
@@ -115,6 +115,7 @@
   </main>
 </div>
 <script src="static/vendor/leaflet.js"></script>
+<script>window.APRS_CONFIG = {rxLat: __RX_LAT__, rxLon: __RX_LON__};</script>
 <script src="static/app.js"></script>
 </body>
 </html>

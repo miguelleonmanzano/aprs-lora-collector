@@ -5,18 +5,13 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=MAIK76
-Group=MAIK76
-WorkingDirectory=/opt/aprs-web
-ExecStart=/usr/bin/python3 /opt/aprs-web/app.py
+User=@APRS_USER@
+Group=@APRS_USER@
+WorkingDirectory=@APRS_DIR@
+ExecStart=/usr/bin/python3 @APRS_DIR@/app.py
+EnvironmentFile=@APRS_DATA@/aprs-web.env
 Restart=always
 RestartSec=5
-Environment=APRS_DB=/var/lib/aprs-web/aprs.db
-Environment=WEB_HOST=0.0.0.0
-Environment=WEB_PORT=8090
-Environment=OWRX_HOST=127.0.0.1
-Environment=OWRX_PORT=8073
-Environment=OWRX_PROFILE=rtlsdr|f84c8318-cf42-410c-8086-cae1d42728df
 
 [Install]
 WantedBy=multi-user.target
