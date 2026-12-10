@@ -62,7 +62,7 @@
     return 5 + Math.min(8, Math.log2(1 + count) * 2);
   }
 
-  // trackers (SSID 0-9 + observed movement): same visual weight as stations, but an arrow
+  // trackers (SSID 0-10 + observed movement, digis included): same visual weight as stations, but an arrow
   // (movement symbol) instead of a circle
   var TRACKER_SCALE = 2.3;   // tracker star noticeably larger than a station dot
   function trackerSize(r) { return Math.round(r * 2 * TRACKER_SCALE); }
@@ -360,9 +360,10 @@
     if (back) back.addEventListener('click', function () { trackerFocus = null; applyTrackerFocus(); });
   }
 
-  // tracker = SSID 0-9 with observed position variation (flag from the backend)
+  // tracker = SSID 0-10 with observed position variation (flag from the backend);
+  // a moving digi is a tracker too, only the RX anchor is excluded
   function isSmallStation(node, role) {
-    if (role === 'digi' || role === 'rx') return false;
+    if (role === 'rx') return false;
     return !!(node && node.tracker);
   }
 
@@ -583,7 +584,7 @@
     var isRx = role === 'rx';
     var ts = n.last_ts ? new Date(n.last_ts * 1000).toLocaleString() : '';
     var title = n.name || n.callsign;
-    var tag = isRx ? ' <span class="tag rx">SDR</span>' : (role === 'digi' ? ' <span class="tag">digi</span>' : (isSmallStation(n, role) ? ' <span class="tag tracker">tracker</span>' : ''));
+    var tag = isRx ? ' <span class="tag rx">SDR</span>' : (isSmallStation(n, role) ? ' <span class="tag tracker">tracker</span>' : (role === 'digi' ? ' <span class="tag">digi</span>' : ''));
     var btn = isRx ? '' : '<button class="track-btn" data-call="' + esc(call) + '">' +
       (tracks.has(call) ? 'Ocultar ruta' : 'Ver ruta') + '</button>';
     return '<b>' + esc(title) + '</b>' + tag + '<br>' +
@@ -1602,7 +1603,7 @@
 
   // ---------- recent frames panel ----------
   // a frame that belongs in the "tracker 24 h" panel: sent by a tracker
-  // (SSID 0-9 + observed movement, filtered by the backend) and carrying a position
+  // (SSID 0-10 + observed movement, digis included, filtered by the backend) and carrying a position
   function frameIsTrackerPos(f) {
     return !!(f && f.lat != null && f.lon != null && trackerSet.has(f.source));
   }

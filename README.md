@@ -16,7 +16,7 @@ Un único script Python (solo biblioteca estándar, **sin dependencias pip**) qu
 - 📡 **Collector persistente**: sigue el perfil activo del SDR vía WebSocket; decodifica mientras el perfil sea el de LoRa APRS, incluso si otros clientes están mirando la misma pantalla.
 - 🔁 **Supervisor de SDR**: consulta `/metrics.json` de OpenWebRX; si el SDR queda libre en otro preset, re-selecciona el perfil APRS con cooldown y reintentos.
 - 🗺️ **Mapa en vivo** (Leaflet): estaciones, trails, repetidores (digipeaters) interpolados desde el path, panel de trackers 24 h.
-- 🏷️ **Trackers por movimiento**: un SSID 0-9 solo se marca como tracker (estrella con T) si se observa variación de posición, aunque sea pequeña; un beacon fijo con ese SSID es una estación normal.
+- 🏷️ **Trackers por movimiento**: un SSID 0-10 solo se marca como tracker (estrella con T) si se observa variación de posición, aunque sea pequeña; un beacon fijo con ese SSID es una estación normal. Un digi que emite posiciones y se mueve también es tracker.
 - 📦 **Feed de paquetes SSE** (`/events`): mensajes, status, weather, posición y comentarios, más recientes primero.
 - 🧹 **Corrección de indicativos con CRC fallido**: las tramas LoRa con CRC malo pueden traer indicativos corruptos (`GA5KGJ-5` por `EA5KGJ-5`). Se corrigen solo cuando la evidencia apunta a una única estación establecida (Levenshtein + SSID + comentario + destino + proximidad); si hay ambigüedad, se descartan. Las tramas con CRC válido **nunca** se modifican. Ver [`patches/README.md`](patches/README.md).
 - 🛰️ **Rescue parser**: decodifica posiciones comprimidas base91 con overlay que el parser de OpenWebRX no reconoce, para no perder estaciones.

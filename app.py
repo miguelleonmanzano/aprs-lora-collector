@@ -341,12 +341,14 @@ def moved_calls():
 
 
 def is_tracker(cs, role=None):
-    """Tracker = SSID 0-9 AND observed position variation (even a tiny one).
-    A fixed beacon with a tracker-style SSID is just a station; digis/rx never."""
-    if role in ('digi', 'rx'):
+    """Tracker = SSID 0-10 AND observed position variation (even a tiny one).
+    A fixed beacon with a tracker-style SSID is just a station. A node that
+    calls itself a digi (or behaves as one) IS still a tracker when it sends
+    positions and moves; only the RX anchor never is."""
+    if role == 'rx':
         return False
     n = ssid_num(cs)
-    return n is not None and 0 <= n <= 9 and cs in moved_calls()
+    return n is not None and 0 <= n <= 10 and cs in moved_calls()
 
 
 def _norm_comment(c):
@@ -1148,20 +1150,6 @@ def _relays_traffic(comment, relayed_frames):
     return 'digi' in c or 'igate' in c or relayed_frames >= 10
 
 
-def _looks_like_digi(callsign, comment, own_frames, relayed_frames):
-    """True when a node behaves mainly as a digipeater.
-
-    A mobile tracker can also repeat the occasional packet (EA5KGJ-7 relays
-    ~6% of its own traffic while parked in a hilltop), so merely appearing as a
-    path hop must not turn it into a digi. Only treat it as one when it repeats
-    at least as much as it transmits, or when it says so in its comment.
-    """
-    c = (comment or '').lower()
-    if 'digi' in c or 'igate' in c:
-        return True
-    return relayed_frames >= 20 and relayed_frames >= own_frames
-
-
 def api_graph(rng, callsign=None):
     now = int(time.time())
     since = now - RANGES.get(rng, 3 * 3600)
@@ -1443,15 +1431,14 @@ def api_stats():
 
 
 def api_trackers():
-    """Tracker callsigns (SSID 0-9) with observed movement, active in last 24 h.
+    """Tracker callsigns (SSID 0-10) with observed movement, active in last 24 h.
 
-    A tracker needs BOTH a tracker-style SSID (0-9) and observed position
+    A tracker needs BOTH a tracker-style SSID (0-10) and observed position
     variation (even a tiny one) in the retained history: a fixed beacon using
     such an SSID is just a station. The APRS symbol is NOT a discriminator,
     because the LoRa firmware here defaults to the digi symbol '#' (overlay
-    'L') for trackers too (e.g. EA5RCI-4). Digis/iGates also use SSIDs in that
-    range, so skip nodes that behave as such (see _looks_like_digi). A tracker
-    that merely repeats the odd packet stays.
+    'L') for trackers too (e.g. EA5RCI-4). A node that calls itself a digi (or
+    behaves as one) is STILL a tracker when it sends positions and moves.
     """
     now = int(time.time())
     if now - _trackers_cache['at'] < 60:
@@ -1461,24 +1448,15 @@ def api_trackers():
         rows = db.execute('SELECT source,lat,lon,ts,path,comment FROM frames '
                           'WHERE ts>=? AND source IS NOT NULL ORDER BY source,ts',
                           (since,)).fetchall()
-    relayed = {}
     by_src = {}
     for r in rows:
-        hops = parse_hops(r['path'])
-        for h in hops:
-            if h != r['source']:
-                relayed[h] = relayed.get(h, 0) + 1
         cs = r['source']
         n = ssid_num(cs)
-        if n is None or not (0 <= n <= 9):
+        if n is None or not (0 <= n <= 10):
             continue
         by_src.setdefault(cs, []).append(r)
     out = []
     for cs, pts in by_src.items():
-        comment = pts[-1]['comment'] or ''
-        # A tracker may occasionally relay a packet; only skip real digis.
-        if _looks_like_digi(cs, comment, len(pts), relayed.get(cs, 0)):
-            continue
         # collapse consecutive identical positions (stationary beacons)
         uniq = []
         for p in pts:
