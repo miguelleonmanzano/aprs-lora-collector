@@ -24,6 +24,38 @@ Un único script Python (solo biblioteca estándar, **sin dependencias pip**) qu
 - 🕸️ **Grafo ego-network**: nodos (estaciones, digis, receptor) y enlaces de relay/recepción, con foco en un indicativo.
 - ♻️ **Poda automática**: retención configurable (365 días) + tope duro de tamaño de BD (256 MB) con `incremental_vacuum` y checkpoint WAL.
 
+## Capturas
+
+De la instancia en producción (red LoRa APRS de Albacete, datos reales en vivo).
+
+**Mapa de la red (rango Día)** — estaciones, trackers (estrella con T), digipeaters (ámbar), SDR (rosa), enlaces de relay/escucha y feed de tramas recientes:
+
+![Mapa de la red](docs/screenshots/01-mapa-red-dia.jpg)
+
+**Estadísticas: tramas por hora** — tráfico de las últimas 24 h con resumen de la red:
+
+![Tramas por hora](docs/screenshots/02-estadisticas-hora.jpg)
+
+**Variación de frecuencia (AFC)** — desvío medio/máximo respecto a 433.775 MHz por estación, en Hz y ppm (menor desvío = mejor oscilador):
+
+![Variación de frecuencia](docs/screenshots/03-variacion-frecuencia.jpg)
+
+**Récords** — mayor salto, estación más lejana, más activa, mejor SNR, hora/día punta…:
+
+![Récords](docs/screenshots/04-records.jpg)
+
+**Foco en una estación** — ego-network de contactos + ficha (primera/última vez, posición, tipos de trama, contactos frecuentes):
+
+![Foco en estación](docs/screenshots/05-estacion-ea5gxb-10.jpg)
+
+**Ruta de una estación** — track del rango seleccionado sobre el mapa:
+
+![Ruta de estación](docs/screenshots/06-ruta-ea5gxb-10.jpg)
+
+**Trackers 24 h** — posiciones de las últimas 24 h de los trackers móviles:
+
+![Trackers 24 h](docs/screenshots/07-trackers-24h.jpg)
+
 ## Arquitectura
 
 ```
