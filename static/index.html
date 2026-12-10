@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR APRS LoRa ALBACETE CENTRO</title>
+<link rel="stylesheet" href="static/vendor/leaflet.css">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">SDR APRS LoRa ALBACETE CENTRO <span class="sub">red en tiempo real</span></div>
+    <button id="btn-info" class="info-btn" title="Información" aria-label="Información">i</button>
+    <button id="btn-stats" class="info-btn" title="Estadísticas" aria-label="Estadísticas">📊</button>
+    <button id="btn-panel" class="info-btn" title="Panel de tramas recientes" aria-label="Panel de tramas">📋</button>
+    <div class="controls">
+      <button id="btn-trackers24" class="tracker-toggle" title="Mostrar las posiciones de los trackers de las últimas 24 horas">tracker 24 horas</button>
+      <button data-range="live" class="active">● En vivo</button>
+      <button data-range="15m">15 min</button>
+      <button data-range="hour">Hora</button>
+      <button data-range="6h">6 h</button>
+      <button data-range="12h">12 h</button>
+      <button data-range="day">Día</button>
+      <button data-range="week">Semana</button>
+      <button data-range="month">Mes</button>
+      <button data-range="total">Total</button>
+    </div>
+    <div class="searchwrap">
+      <input id="search" type="search" placeholder="Buscar indicativo…" autocomplete="off" spellcheck="false" aria-label="Buscar indicativo">
+      <button id="btn-clear-filter" class="clear-filter" hidden title="Quitar el filtro de indicativo">✕ Borrar filtro</button>
+      <div id="suggest" class="suggest" hidden></div>
+    </div>
+    <div class="stats">
+      <span id="stat-frames">0</span> tramas ·
+      <span id="stat-nodes">0</span> nodos ·
+      <span id="stat-links">0</span> enlaces ·
+      <span id="stat-routes">0</span> rutas/min ·
+      <span id="stat-age" class="age">—</span>
+      <span id="stat-tracks" class="trackchip" hidden title="Rutas de estaciones activas — clic para quitar todas">rutas: 0</span>
+      <span id="stat-sdr" class="sdrstate" title="estado del SDR">SDR: —</span>
+      <span id="sdr-busy-note" class="sdr-busy-note" hidden></span>
+      <span id="live-dot" class="dot" title="conexión en vivo"></span>
+    </div>
+  </header>
+  <main>
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="info-panel" class="info-panel" hidden>
+        <div class="info-card">
+          <div class="info-head">
+            <span>Información</span>
+            <button id="btn-info-close" class="info-close">Cerrar</button>
+          </div>
+          <div class="info-body">
+            <p><b>SDR APRS LoRa ALBACETE CENTRO</b> — red APRS LoRa en tiempo real recibida por EA5KGJ (Albacete) vía OpenWebRX+ (433,775 MHz). Las tramas se guardan en una BD local.</p>
+            <ul>
+              <li><b>Rangos</b>: En vivo / 15 min / Hora / 6 h / 12 h / Día / Semana / Mes / Total. «En vivo» muestra la última trama; los rangos históricos, toda la red de ese periodo. Al cambiar de rango se cierra el panel de estadísticas.</li>
+              <li><b>Buscar indicativo</b>: desplegable de autocompletado. Al elegir una estación, el mapa muestra su red de contactos (etiquetas siempre visibles) y el panel derecho su ficha: primera/última vez, estado y estadísticas del rango activo. El buscador, el botón de rango y «✕ Borrar filtro» parpadean mientras el filtro está activo; tu zoom y paneo se mantienen.</li>
+              <li><b>Mapa</b>: estaciones, enlaces y rutas. Digis en ámbar, trackers (sufijo -1 a -9) como estrella con una T; al moverse dejan una cola de puntos unida por una línea de color distintivo según el rango (pasa el puntero por un punto para ver quién lo repitió). El SDR en rosa parpadeante también aparece en la vista de trackers 24 h; cuando llega una trama de un tracker, su ruta y etiquetas se muestran 3 segundos como en «En vivo». El tramo final hacia el SDR se resalta en rosa; las tramas llegadas por Internet llevan la etiqueta «origen TCP-IP» y el nodo que las lanza por RF muestra «TCP-IP: indicativo».</li>
+              <li><b>Rutas</b>: «Ver ruta» en la ficha dibuja la trayectoria del rango seleccionado. Chip «rutas: N» para quitarlas todas.</li>
+              <li><b>Panel de tramas</b> (📋): muestra u oculta la lista de tramas recientes, la ficha de la estación seleccionada, la leyenda y la fecha de inicio de la BD.</li>
+              <li><b>Estadísticas</b> (📊): pestañas <b>Tramas por hora</b>, <b>Tramas por día</b>, <b>Estaciones</b>, <b>Digipeaters</b>, <b>Tipos de trama</b>, <b>Variación de frecuencia</b> y <b>Récords</b>. Se actualizan solas cada 30 s (con contador en el botón ↻; pulsa para refrescar ya). Al hacer clic en una barra se ve su valor; al pulsar un indicativo se abre su ficha y se cierra el panel.</li>
+              <li><b>Variación de frecuencia</b>: desvío medio y máximo respecto a 433,775 MHz medido por el AFC del SDR, en Hz y ppm. Ordenado de peor a mejor, hasta 50 estaciones con al menos 3 tramas en 7 días. Menor desvío = mejor oscilador (TCXO).</li>
+              <li><b>Récords</b> (últimos 7 días): mayor salto detectado, estación más lejana del receptor, estación más activa, digipeater más usado, mejor SNR, menor y mayor desvío de frecuencia, hora punta (24 h) y día punta (30 días).</li>
+              <li><b>Mensajes</b>: mensajes, boletines y estados se marcan con icono (✉ 📢 ℹ).</li>
+              <li><b>Calidad</b>: se descartan las posiciones imposibles (decodificaciones corruptas a más de 1000 km del receptor) y, al dibujar rutas, los saltos que implicarían más de 300 km/h. Los indicativos con CRC corrupto se corrigen solo si la evidencia apunta a una única estación conocida.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div id="stats-panel" class="info-panel" hidden>
+        <div class="info-card stats-card">
+          <div class="info-head">
+            <span>Estadísticas de la red</span>
+            <span class="stats-head-btns">
+              <button id="btn-stats-refresh" class="info-close">Actualizar</button>
+              <button id="btn-stats-close" class="info-close">Cerrar</button>
+            </span>
+          </div>
+          <div class="stats-tabs" id="stats-tabs" role="tablist" aria-label="Secciones de estadísticas">
+            <button class="stats-tab active" data-stats-tab="hour" role="tab" aria-selected="true">Tramas por hora</button>
+            <button class="stats-tab" data-stats-tab="day" role="tab" aria-selected="false">Tramas por día</button>
+            <button class="stats-tab" data-stats-tab="stations" role="tab" aria-selected="false">Estaciones</button>
+            <button class="stats-tab" data-stats-tab="digis" role="tab" aria-selected="false">Digipeaters</button>
+            <button class="stats-tab" data-stats-tab="types" role="tab" aria-selected="false">Tipos de trama</button>
+            <button class="stats-tab" data-stats-tab="freq" role="tab" aria-selected="false">Variación de frecuencia</button>
+            <button class="stats-tab" data-stats-tab="records" role="tab" aria-selected="false">Récords</button>
+          </div>
+          <div id="stats-summary" class="stat-chips stats-summary"></div>
+          <div class="info-body" id="stats-body">Cargando…</div>
+        </div>
+      </div>
+    </div>
+    <aside id="panel">
+      <div class="panel-head">
+        <span id="panel-title">Tramas recientes</span>
+        <span id="panel-count" class="muted"></span>
+      </div>
+      <div id="station-info" class="station-info" hidden></div>
+      <div id="frames-list"></div>
+      <div id="dbinfo" class="dbinfo">Datos desde: —</div>
+      <div class="legend">
+        <span class="lg"><i class="dot-node"></i> estación</span>
+        <span class="lg"><svg class="lg-arrow" viewBox="0 0 24 24"><path d="M12 1.8 L14.9 8.4 L22 9.2 L16.7 14 L18.2 21.2 L12 17.4 L5.8 21.2 L7.3 14 L2 9.2 L9.1 8.4 Z"/><text x="12" y="16.2" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0b1220">T</text></svg> tracker</span>
+        <span class="lg"><i class="dot-digi"></i> digipeater</span>
+        <span class="lg"><i class="dot-rx"></i> SDR</span>
+        <span class="lg"><i class="line"></i> repetidor</span>
+        <span class="lg"><i class="line dash"></i> escucha</span>
+        <span class="lg"><i class="line route"></i> ruta 60s</span>
+        <span class="lg"><i class="line track"></i> historial</span>
+        <span class="lg"><i class="line move"></i> recorrido</span>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="static/vendor/leaflet.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

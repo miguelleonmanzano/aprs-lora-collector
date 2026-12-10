@@ -1,0 +1,123 @@
+# APRS LoRa Collector
+
+Mapa en tiempo real de estaciones **APRS sobre LoRa** (433.775 MHz) a partir de un receptor **SDR** con [OpenWebRX+](https://www.openwebrx.de/).
+
+Un único script Python (solo biblioteca estándar, **sin dependencias pip**) que:
+
+- Mantiene un cliente WebSocket persistente contra OpenWebRX+ y decodifica tramas LoRa APRS de forma continua.
+- Guarda cada trama en una base de datos **SQLite** local.
+- Sirve una **web app** con mapa Leaflet, feed de paquetes en vivo (SSE), tracks por estación, estadísticas y grafo de red.
+- Gestiona el SDR de forma cooperativa: solo decodifica cuando el perfil activo es el de LoRa APRS; si otro cliente usa otro perfil, deja el demodulador en idle y **re-sintoniza automáticamente** cuando el SDR queda libre.
+
+![Python](https://img.shields.io/badge/Python-3.9%2B-blue) ![License](https://img.shields.io/badge/License-MIT-green) ![Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
+
+## Características
+
+- 📡 **Collector persistente**: sigue el perfil activo del SDR vía WebSocket; decodifica mientras el perfil sea el de LoRa APRS, incluso si otros clientes están mirando la misma pantalla.
+- 🔁 **Supervisor de SDR**: consulta `/metrics.json` de OpenWebRX; si el SDR queda libre en otro preset, re-selecciona el perfil APRS con cooldown y reintentos.
+- 🗺️ **Mapa en vivo** (Leaflet): estaciones, trails, repetidores (digipeaters) interpolados desde el path, panel de trackers 24 h.
+- 📦 **Feed de paquetes SSE** (`/events`): mensajes, status, weather, posición y comentarios, más recientes primero.
+- 🧹 **Corrección de indicativos con CRC fallido**: las tramas LoRa con CRC malo pueden traer indicativos corruptos (`GA5KGJ-5` por `EA5KGJ-5`). Se corrigen solo cuando la evidencia apunta a una única estación establecida (Levenshtein + SSID + comentario + destino + proximidad); si hay ambigüedad, se descartan. Las tramas con CRC válido **nunca** se modifican. Ver [`patches/README.md`](patches/README.md).
+- 🛰️ **Rescue parser**: decodifica posiciones comprimidas base91 con overlay que el parser de OpenWebRX no reconoce, para no perder estaciones.
+- 📏 **Filtros de cordura**: descarta posiciones imposibles (> 1000 km del receptor por defecto) y "teletransportes" en tracks (velocidad > 300 km/h).
+- 📊 **Estadísticas**: tráfico por hora/día, estaciones más activas, top digipeaters, ranking de desvío de frecuencia (AFC/Hz y ppm), mejores SNR, récords de distancia.
+- 🕸️ **Grafo ego-network**: nodos (estaciones, digis, receptor) y enlaces de relay/recepción, con foco en un indicativo.
+- ♻️ **Poda automática**: retención configurable (365 días) + tope duro de tamaño de BD (256 MB) con `incremental_vacuum` y checkpoint WAL.
+
+## Arquitectura
+
+```
+        OpenWebRX+ (SDR, RTL-SDR)
+        puerto 8073 · WebSocket /ws/
+                  │
+                  │  cliente WS persistente (stdlib)
+                  ▼
+        ┌───────────────────┐   store_frame()   ┌──────────────┐
+        │  Collector thread │ ────────────────▶ │ SQLite (WAL) │
+        │  + SDR supervisor │   prune_loop()    └──────┬───────┘
+        └───────────────────┘ ◀────────────────        │
+                                                       │ consultas
+                  ┌────────────────────────────────────┘
+                  ▼
+        ┌───────────────────┐   HTTP + SSE (/events)   ┌──────────────────┐
+        │ http.server       │ ───────────────────────▶ │ Navegador        │
+        │ (ThreadingHTTP)   │                          │ Leaflet + app.js │
+        └───────────────────┘                          └──────────────────┘
+```
+
+## Requisitos
+
+- Python 3.9+ (solo biblioteca estándar)
+- OpenWebRX+ con un dongle RTL-SDR y el modo secundario `lora-aprs` (paquete `dxlaprs-lora`)
+- Navegador con acceso a internet para los tiles del mapa (Leaflet se sirve en local)
+
+## Instalación
+
+```bash
+# 1. Copiar el proyecto
+sudo mkdir -p /opt/aprs-web
+sudo cp -r . /opt/aprs-web/
+
+# 2. Ajustar setup.sh a tu usuario y rutas (por defecto: usuario MAIK76,
+#    app en /opt/aprs-web, datos en /var/lib/aprs-web) y ejecutar:
+sudo bash setup.sh
+```
+
+`setup.sh` descarga Leaflet a `static/vendor/` (offline-friendly), compueba el
+script, instala el servicio systemd `aprs-web.service` y lo arranca.
+
+O manualmente:
+
+```bash
+OWRX_PROFILE='rtlsdr|<id-de-tu-perfil>' python3 app.py
+# web en http://0.0.0.0:8090/
+```
+
+### Parche de OpenWebRX (recomendado)
+
+Para que el collector reciba el campo `crc` (y `afc`/`snr`/`dre`) también en el
+camino "decoded", aplica el parche de [`patches/owrx-lora.py`](patches/owrx-lora.py)
+sobre `/usr/lib/python3/dist-packages/owrx/lora.py`. Instrucciones y política de
+corrección detalladas en [`patches/README.md`](patches/README.md).
+
+## Configuración (variables de entorno)
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `APRS_DB` | `/var/lib/aprs-web/aprs.db` | Ruta de la base de datos SQLite |
+| `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / `8090` | Bind del servidor web |
+| `OWRX_HOST` / `OWRX_PORT` | `127.0.0.1` / `8073` | OpenWebRX+ |
+| `OWRX_PATH` | `/ws/` | Ruta del WebSocket |
+| `OWRX_PROFILE` | `rtlsdr\|f84c8318-…` | **Perfil LoRa APRS de tu OpenWebRX** (`sdr\|profile_id`) |
+| `OWRX_SETTINGS` | `/var/lib/openwebrx/settings.json` | Para resolver nombres de presets en la UI |
+| `OWRX_OFFSET` | `0` | Offset de frecuencia del demodulador |
+| `RX_ID` / `RX_LABEL` | `SDR` / `EA5KGJ · Albacete` | Identidad del receptor en el mapa/grafo |
+| `RX_LAT` / `RX_LON` | `38.9865` / `-1.857` | QTH del receptor (ancla de distancias) |
+| `APRS_RETENTION_DAYS` | `365` | Días de retención de tramas |
+| `APRS_MAX_DB_MB` | `256` | Tope duro de tamaño de la BD |
+| `APRS_MAX_POS_KM` | `1000` | Radio máximo de posiciones válidas |
+| `APRS_TRACK_MAX_KMH` | `300` | Velocidad máxima plausible en tracks |
+| `APRS_SDR_POLL_SEC` | `2` | Periodo de sondeo de `/metrics.json` |
+| `APRS_CORRECT_*` | ver `patches/README.md` | Parámetros del corrector de CRC |
+
+> ⚠️ Los valores por defecto de `OWRX_PROFILE`, `RX_*` corresponden a la
+> instalación original (Albacete, EA5KGJ). **Ajusta el perfil a tu OpenWebRX y
+> tu QTH** antes de desplegar.
+
+## API
+
+| Endpoint | Descripción |
+|----------|-------------|
+| `GET /events` | Stream SSE de tramas en vivo (+ keepalive) |
+| `GET /api/recent?limit=100&sources=CS1,CS2` | Tramas recientes (opcional: solo posiciones de ciertos indicativos, 24 h) |
+| `GET /api/track?callsign=EA5KGJ-14&range=day` | Track de una estación (rangos: `1m 15m hour 6h 12h day week month total`) |
+| `GET /api/graph?range=hour&callsign=…` | Grafo de red (ego-network si se pasa callsign) |
+| `GET /api/stats` | Estadísticas, rankings y récords |
+| `GET /api/station?callsign=…&range=…` | Detalle de estación |
+| `GET /api/trackers` | Panel de trackers móviles |
+| `GET /api/suggest?q=…` | Autocompletado de indicativos |
+| `GET /api/health` | Estado: frames, estaciones, viewers, perfil SDR activo, tamaño BD |
+
+## Licencia
+
+[MIT](LICENSE) © 2026 miguelleonmanzano
