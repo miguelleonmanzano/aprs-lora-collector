@@ -1,3 +1,5 @@
+> **Este proyecto se ha trasladado a [APRS](https://github.com/miguelleonmanzano/APRS/tree/main/aprs-lora-collector).** Las novedades se publican allí; esta copia se conserva como archivo.
+
 # APRS LoRa Collector
 
 Mapa en tiempo real de estaciones **APRS sobre LoRa** (433.775 MHz) a partir de un receptor **SDR** con [OpenWebRX+](https://www.openwebrx.de/).
